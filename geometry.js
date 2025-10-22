@@ -3,6 +3,7 @@ class GeometryManager {
         this.points = [];
         this.circles = [];
         this.lines = [];
+        this.lineSegments = [];
         this.intersectionPoints = []; // Computed intersection points
         this.nextId = 0;
     }
@@ -65,6 +66,48 @@ class GeometryManager {
         }
     }
 
+    addLineSegment(point1GridX, point1GridY, point2GridX, point2GridY) {
+        const segment = {
+            point1GridX: point1GridX,
+            point1GridY: point1GridY,
+            point2GridX: point2GridX,
+            point2GridY: point2GridY,
+            id: this.nextId++
+        };
+        this.lineSegments.push(segment);
+        this.updateIntersections(); // Recalculate intersections when line segment is added
+        return segment;
+    }
+
+    removeLineSegment(segment) {
+        const index = this.lineSegments.indexOf(segment);
+        if (index > -1) {
+            this.lineSegments.splice(index, 1);
+            this.updateIntersections(); // Recalculate intersections when line segment is removed
+        }
+    }
+
+    // Check if a point exists at given grid coordinates
+    hasPointAt(gridX, gridY) {
+        return this.points.some(p => p.gridX === gridX && p.gridY === gridY);
+    }
+
+    // Check if an intersection point exists at given grid coordinates (with tolerance)
+    hasIntersectionAt(gridX, gridY, tolerance = 0.01) {
+        return this.intersectionPoints.some(p =>
+            Math.abs(p.gridX - gridX) < tolerance &&
+            Math.abs(p.gridY - gridY) < tolerance
+        );
+    }
+
+    // Get the intersection point at given grid coordinates (with tolerance)
+    getIntersectionAt(gridX, gridY, tolerance = 0.01) {
+        return this.intersectionPoints.find(p =>
+            Math.abs(p.gridX - gridX) < tolerance &&
+            Math.abs(p.gridY - gridY) < tolerance
+        );
+    }
+
     // Calculate all intersections
     updateIntersections() {
         this.intersectionPoints = [];
@@ -92,6 +135,34 @@ class GeometryManager {
             for (let circle of this.circles) {
                 const intersections = this.findLineCircleIntersections(lineObj, circle);
                 this.intersectionPoints.push(...intersections);
+            }
+        }
+
+        // Check all line segment-circle intersections
+        for (let segment of this.lineSegments) {
+            for (let circle of this.circles) {
+                const intersections = this.findLineSegmentCircleIntersections(segment, circle);
+                this.intersectionPoints.push(...intersections);
+            }
+        }
+
+        // Check all line-line segment intersections
+        for (let lineObj of this.lines) {
+            for (let segment of this.lineSegments) {
+                const intersection = this.findLineLineSegmentIntersection(lineObj, segment);
+                if (intersection) {
+                    this.intersectionPoints.push(intersection);
+                }
+            }
+        }
+
+        // Check all pairs of line segments
+        for (let i = 0; i < this.lineSegments.length; i++) {
+            for (let j = i + 1; j < this.lineSegments.length; j++) {
+                const intersection = this.findLineSegmentLineSegmentIntersection(this.lineSegments[i], this.lineSegments[j]);
+                if (intersection) {
+                    this.intersectionPoints.push(intersection);
+                }
             }
         }
     }
@@ -222,6 +293,128 @@ class GeometryManager {
         return intersections;
     }
 
+    // Find intersection points between a line segment and a circle
+    findLineSegmentCircleIntersections(segment, circle) {
+        const cx = circle.centerGridX;
+        const cy = circle.centerGridY;
+        const r = circle.radiusCm;
+
+        const x1 = segment.point1GridX;
+        const y1 = segment.point1GridY;
+        const x2 = segment.point2GridX;
+        const y2 = segment.point2GridY;
+
+        // Direction vector of the segment
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+
+        // Translate to make circle centered at origin
+        const fx = x1 - cx;
+        const fy = y1 - cy;
+
+        // Quadratic equation coefficients
+        const a = dx * dx + dy * dy;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - r * r;
+
+        const discriminant = b * b - 4 * a * c;
+
+        if (discriminant < 0) return []; // No intersection
+
+        const intersections = [];
+        const sqrtDisc = Math.sqrt(discriminant);
+
+        // Check both intersection points
+        const t1 = (-b - sqrtDisc) / (2 * a);
+        const t2 = (-b + sqrtDisc) / (2 * a);
+
+        // Only include intersections that fall on the segment (0 <= t <= 1)
+        if (t1 >= 0 && t1 <= 1) {
+            intersections.push({
+                gridX: x1 + t1 * dx,
+                gridY: y1 + t1 * dy
+            });
+        }
+
+        if (discriminant > 0.0001 && t2 >= 0 && t2 <= 1) {
+            intersections.push({
+                gridX: x1 + t2 * dx,
+                gridY: y1 + t2 * dy
+            });
+        }
+
+        return intersections;
+    }
+
+    // Find intersection between an infinite line and a line segment
+    findLineLineSegmentIntersection(lineObj, segment) {
+        const angleRad = (lineObj.angleDegrees * Math.PI) / 180;
+        const lineDx = Math.cos(angleRad);
+        const lineDy = Math.sin(angleRad);
+
+        const segDx = segment.point2GridX - segment.point1GridX;
+        const segDy = segment.point2GridY - segment.point1GridY;
+
+        // Check if line and segment are parallel
+        const det = lineDx * segDy - lineDy * segDx;
+        if (Math.abs(det) < 0.0001) return null;
+
+        // Calculate intersection point using parametric equations
+        const px1 = lineObj.pointGridX;
+        const py1 = lineObj.pointGridY;
+        const px2 = segment.point1GridX;
+        const py2 = segment.point1GridY;
+
+        const t = ((px2 - px1) * segDy - (py2 - py1) * segDx) / det;
+        const u = ((px2 - px1) * lineDy - (py2 - py1) * lineDx) / det;
+
+        // Check if intersection falls on the segment (0 <= u <= 1)
+        if (u >= 0 && u <= 1) {
+            return {
+                gridX: px1 + t * lineDx,
+                gridY: py1 + t * lineDy
+            };
+        }
+
+        return null;
+    }
+
+    // Find intersection between two line segments
+    findLineSegmentLineSegmentIntersection(segment1, segment2) {
+        const x1 = segment1.point1GridX;
+        const y1 = segment1.point1GridY;
+        const x2 = segment1.point2GridX;
+        const y2 = segment1.point2GridY;
+
+        const x3 = segment2.point1GridX;
+        const y3 = segment2.point1GridY;
+        const x4 = segment2.point2GridX;
+        const y4 = segment2.point2GridY;
+
+        const dx1 = x2 - x1;
+        const dy1 = y2 - y1;
+        const dx2 = x4 - x3;
+        const dy2 = y4 - y3;
+
+        // Check if segments are parallel
+        const det = dx1 * dy2 - dy1 * dx2;
+        if (Math.abs(det) < 0.0001) return null;
+
+        // Calculate parameters for intersection
+        const t = ((x3 - x1) * dy2 - (y3 - y1) * dx2) / det;
+        const u = ((x3 - x1) * dy1 - (y3 - y1) * dx1) / det;
+
+        // Check if intersection falls on both segments (0 <= t <= 1 and 0 <= u <= 1)
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+            return {
+                gridX: x1 + t * dx1,
+                gridY: y1 + t * dy1
+            };
+        }
+
+        return null;
+    }
+
     draw(offsetX, offsetY) {
         push();
 
@@ -244,6 +437,16 @@ class GeometryManager {
             line(x1, y1, x2, y2);
         }
 
+        // Draw all line segments
+        stroke(100, 50, 200);
+        strokeWeight(2);
+
+        for (let segment of this.lineSegments) {
+            const p1 = gridToScreen(segment.point1GridX, segment.point1GridY, offsetX, offsetY);
+            const p2 = gridToScreen(segment.point2GridX, segment.point2GridY, offsetX, offsetY);
+            line(p1.x, p1.y, p2.x, p2.y);
+        }
+
         // Draw all circles
         noFill();
         stroke(255, 100, 0);
@@ -255,7 +458,7 @@ class GeometryManager {
             ellipse(centerPos.x, centerPos.y, radiusPixels * 2, radiusPixels * 2);
         }
 
-        // Draw intersection points (unlabeled, smaller)
+        // Draw intersection points (unlabeled, smaller than labeled points)
         fill(100);
         noStroke();
 

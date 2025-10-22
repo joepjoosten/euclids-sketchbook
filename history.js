@@ -93,3 +93,28 @@ class AddLineCommand {
         this.geometryManager.removeLine(this.line);
     }
 }
+
+// Command for adding a line segment
+class AddLineSegmentCommand {
+    constructor(geometryManager, point1GridX, point1GridY, point2GridX, point2GridY) {
+        this.geometryManager = geometryManager;
+        this.point1GridX = point1GridX;
+        this.point1GridY = point1GridY;
+        this.point2GridX = point2GridX;
+        this.point2GridY = point2GridY;
+        this.segment = null;
+    }
+
+    execute() {
+        this.segment = this.geometryManager.addLineSegment(
+            this.point1GridX,
+            this.point1GridY,
+            this.point2GridX,
+            this.point2GridY
+        );
+    }
+
+    undo() {
+        this.geometryManager.removeLineSegment(this.segment);
+    }
+}

@@ -80,6 +80,8 @@ class AppContext {
             this.setState(new DrawCircleState(this, result.gridX, result.gridY));
         } else if (result.action === 'drawLine') {
             this.setState(new DrawLineState(this, result.gridX, result.gridY));
+        } else if (result.action === 'drawLineSegment') {
+            this.setState(new DrawLineSegmentState(this, result.gridX, result.gridY));
         }
     }
 }

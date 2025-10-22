@@ -4,7 +4,10 @@ class DrawCircleState extends State {
         super(context);
         this.centerGridX = centerGridX;
         this.centerGridY = centerGridY;
-        this.radius = 1;
+        this.radius = 0.5;
+        this.radiusStepSize = 0.5; // Default step size in cm
+        this.radiusStepSizeFine = 0.1; // Fine step size when shift is pressed
+        this.isSnappedToPoint = false;
     }
 
     enter() {
@@ -21,11 +24,66 @@ class DrawCircleState extends State {
             this.context.grid.offsetY
         );
 
-        // Calculate distance from center to mouse in cm, snapped to whole cm
+        // First check if mouse is near an intersection point
+        const nearestIntersection = getNearestIntersectionPoint(
+            mouseX,
+            mouseY,
+            this.context.grid.offsetX,
+            this.context.grid.offsetY,
+            this.context.geometryManager.intersectionPoints
+        );
+
+        if (nearestIntersection &&
+            !(nearestIntersection.gridX === this.centerGridX && nearestIntersection.gridY === this.centerGridY)) {
+            // Snap to intersection point - calculate exact distance
+            const dx = nearestIntersection.gridX - this.centerGridX;
+            const dy = nearestIntersection.gridY - this.centerGridY;
+            this.radius = Math.sqrt(dx * dx + dy * dy);
+            this.isSnappedToPoint = true;
+            return;
+        }
+
+        // Check if mouse is near a labeled point
+        const nearestGrid = getNearestGridPoint(
+            mouseX,
+            mouseY,
+            this.context.grid.offsetX,
+            this.context.grid.offsetY
+        );
+        const gridCoords = screenToGrid(
+            nearestGrid.x,
+            nearestGrid.y,
+            this.context.grid.offsetX,
+            this.context.grid.offsetY
+        );
+        const isNearGrid = isNearGridPoint(
+            mouseX,
+            mouseY,
+            this.context.grid.offsetX,
+            this.context.grid.offsetY
+        );
+        const hasPoint = this.context.geometryManager.hasPointAt(gridCoords.x, gridCoords.y);
+
+        if (isNearGrid && hasPoint &&
+            !(gridCoords.x === this.centerGridX && gridCoords.y === this.centerGridY)) {
+            // Snap to labeled point - calculate exact distance
+            const dx = gridCoords.x - this.centerGridX;
+            const dy = gridCoords.y - this.centerGridY;
+            this.radius = Math.sqrt(dx * dx + dy * dy);
+            this.isSnappedToPoint = true;
+            return;
+        }
+
+        // Not near any point, use step size snapping
+        this.isSnappedToPoint = false;
+        const stepSize = keyIsDown(SHIFT) ? this.radiusStepSizeFine : this.radiusStepSize;
+
+        // Calculate distance from center to mouse in cm, snapped to step size
         const dx = mouseX - centerScreen.x;
         const dy = mouseY - centerScreen.y;
         const distancePixels = Math.sqrt(dx * dx + dy * dy);
-        this.radius = Math.max(1, Math.round(distancePixels / GRID_SIZE));
+        const distanceCm = distancePixels / GRID_SIZE;
+        this.radius = Math.max(stepSize, Math.round(distanceCm / stepSize) * stepSize);
     }
 
     draw() {
@@ -49,14 +107,18 @@ class DrawCircleState extends State {
         noStroke();
         circle(centerScreen.x, centerScreen.y, 12);
 
-        // Draw radius label
+        // Draw radius label (show more precision when snapped to point)
         fill(50);
         textAlign(CENTER, CENTER);
         textSize(12);
-        text(`r = ${this.radius} cm`, mouseX, mouseY - 20);
+        if (this.isSnappedToPoint) {
+            text(`r = ${this.radius.toFixed(2)} cm`, mouseX, mouseY - 20);
+        } else {
+            text(`r = ${this.radius.toFixed(1)} cm`, mouseX, mouseY - 20);
+        }
         pop();
 
-        cursor(CROSS);
+        cursor(this.isSnappedToPoint ? HAND : CROSS);
     }
 
     mousePressed(event) {

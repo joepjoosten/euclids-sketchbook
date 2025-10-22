@@ -12,6 +12,7 @@ class PopupMenu {
         this.itemHeight = 30;
         this.mainItems = [
             { label: 'Add Point', action: 'addPoint' },
+            { label: 'Draw Line Segment', action: 'drawLineSegment' },
             { label: 'Draw Circle', action: 'drawCircle' },
             { label: 'Draw Line', action: 'drawLine' }
         ];
@@ -25,10 +26,44 @@ class PopupMenu {
         }
     }
 
-    show(x, y, gridX, gridY) {
+    show(x, y, gridX, gridY, isIntersection = false, hasPoint = false, canDrawSegment = true) {
         this.isVisible = true;
         this.mode = 'main';
-        this.items = this.mainItems;
+
+        // Filter items based on context
+        if (isIntersection) {
+            // Show all options for intersections (can upgrade to point or use for drawing)
+            this.items = [
+                { label: 'Add Point', action: 'addPoint' }
+            ];
+            // Only show line segment if there are other points/intersections available
+            if (canDrawSegment) {
+                this.items.push({ label: 'Draw Line Segment', action: 'drawLineSegment' });
+            }
+            this.items.push(
+                { label: 'Draw Circle', action: 'drawCircle' },
+                { label: 'Draw Line', action: 'drawLine' }
+            );
+        } else if (hasPoint) {
+            // Don't show "Add Point", show drawing options only
+            this.items = [];
+            // Only show line segment if there are other points/intersections available
+            if (canDrawSegment) {
+                this.items.push({ label: 'Draw Line Segment', action: 'drawLineSegment' });
+            }
+            this.items.push(
+                { label: 'Draw Circle', action: 'drawCircle' },
+                { label: 'Draw Line', action: 'drawLine' }
+            );
+        } else {
+            // Empty grid point - no line segment option (need existing points/intersections)
+            this.items = [
+                { label: 'Add Point', action: 'addPoint' },
+                { label: 'Draw Circle', action: 'drawCircle' },
+                { label: 'Draw Line', action: 'drawLine' }
+            ];
+        }
+
         this.x = x + 10;
         this.y = y + 10;
         this.gridX = gridX;

@@ -41,3 +41,25 @@ function gridToScreen(gridX, gridY, offsetX, offsetY) {
         y: -gridY * GRID_SIZE + offsetY  // Negative because screen Y is inverted
     };
 }
+
+// Check if mouse is near an intersection point
+function getNearestIntersectionPoint(mouseX, mouseY, offsetX, offsetY, intersectionPoints, threshold = 10) {
+    let nearestPoint = null;
+    let minDistance = threshold;
+
+    for (let intersection of intersectionPoints) {
+        const screenPos = gridToScreen(intersection.gridX, intersection.gridY, offsetX, offsetY);
+        const distance = dist(mouseX, mouseY, screenPos.x, screenPos.y);
+        if (distance < minDistance) {
+            minDistance = distance;
+            nearestPoint = {
+                screenX: screenPos.x,
+                screenY: screenPos.y,
+                gridX: intersection.gridX,
+                gridY: intersection.gridY
+            };
+        }
+    }
+
+    return nearestPoint;
+}

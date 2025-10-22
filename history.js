@@ -74,3 +74,22 @@ class AddCircleCommand {
         this.geometryManager.removeCircle(this.circle);
     }
 }
+
+// Command for adding a line
+class AddLineCommand {
+    constructor(geometryManager, pointGridX, pointGridY, angleDegrees) {
+        this.geometryManager = geometryManager;
+        this.pointGridX = pointGridX;
+        this.pointGridY = pointGridY;
+        this.angleDegrees = angleDegrees;
+        this.line = null;
+    }
+
+    execute() {
+        this.line = this.geometryManager.addLine(this.pointGridX, this.pointGridY, this.angleDegrees);
+    }
+
+    undo() {
+        this.geometryManager.removeLine(this.line);
+    }
+}

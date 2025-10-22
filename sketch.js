@@ -10,6 +10,11 @@ let drawingCircle = false;
 let circleCenter = null; // {gridX, gridY}
 let circleRadius = 0; // in cm
 
+// Line drawing state
+let drawingLine = false;
+let linePoint = null; // {gridX, gridY}
+let lineAngle = 0; // in degrees
+
 function setup() {
     createCanvas(windowWidth, windowHeight);
     grid = new Grid();
@@ -26,8 +31,46 @@ function draw() {
     // Draw geometry objects
     geometryManager.draw(grid.offsetX, grid.offsetY);
 
-    // Handle circle drawing mode
-    if (drawingCircle) {
+    // Handle line drawing mode
+    if (drawingLine) {
+        // Convert grid coordinates to current screen position
+        const pointScreen = gridToScreen(linePoint.gridX, linePoint.gridY, grid.offsetX, grid.offsetY);
+
+        // Calculate angle from point to mouse, snapped to 5 degree increments
+        // Note: screen y-axis is inverted, so we negate dy to get proper grid angle
+        const dx = mouseX - pointScreen.x;
+        const dy = -(mouseY - pointScreen.y); // Negate to convert screen coords to grid coords
+        const angleRad = Math.atan2(dy, dx);
+        const angleDeg = (angleRad * 180) / Math.PI;
+        lineAngle = Math.round(angleDeg / 5) * 5; // Snap to 5 degree increments
+
+        // Draw preview line
+        push();
+        stroke(0, 150, 0, 150);
+        strokeWeight(2);
+
+        const angleRadSnapped = (lineAngle * Math.PI) / 180;
+        const extension = 10000;
+        const x1 = pointScreen.x - extension * Math.cos(angleRadSnapped);
+        const y1 = pointScreen.y + extension * Math.sin(angleRadSnapped); // + because screen y is inverted
+        const x2 = pointScreen.x + extension * Math.cos(angleRadSnapped);
+        const y2 = pointScreen.y - extension * Math.sin(angleRadSnapped); // - because screen y is inverted
+        line(x1, y1, x2, y2);
+
+        // Draw point
+        fill(0, 150, 255, 100);
+        noStroke();
+        circle(pointScreen.x, pointScreen.y, 12);
+
+        // Draw angle label
+        fill(50);
+        textAlign(CENTER, CENTER);
+        textSize(12);
+        text(`${lineAngle}°`, mouseX, mouseY - 20);
+        pop();
+
+        cursor(CROSS);
+    } else if (drawingCircle) {
         // Convert grid coordinates to current screen position
         const centerScreen = gridToScreen(circleCenter.gridX, circleCenter.gridY, grid.offsetX, grid.offsetY);
 
@@ -95,12 +138,20 @@ function draw() {
 }
 
 function mousePressed(event) {
-    // Handle right click to cancel circle drawing
-    if (event.button === 2 && drawingCircle) {
-        drawingCircle = false;
-        circleCenter = null;
-        circleRadius = 0;
-        return;
+    // Handle right click to cancel drawing modes
+    if (event.button === 2) {
+        if (drawingCircle) {
+            drawingCircle = false;
+            circleCenter = null;
+            circleRadius = 0;
+            return;
+        }
+        if (drawingLine) {
+            drawingLine = false;
+            linePoint = null;
+            lineAngle = 0;
+            return;
+        }
     }
 
     // Check if clicking on UI buttons
@@ -117,15 +168,15 @@ function mousePressed(event) {
     }
 
     // Check if clicking on a grid point
-    if (isNearGrid && !drawingCircle) {
+    if (isNearGrid && !drawingCircle && !drawingLine) {
         const gridPoint = getNearestGridPoint(mouseX, mouseY, grid.offsetX, grid.offsetY);
         const gridCoords = screenToGrid(gridPoint.x, gridPoint.y, grid.offsetX, grid.offsetY);
         popupMenu.show(gridPoint.x, gridPoint.y, gridCoords.x, gridCoords.y);
         return;
     }
 
-    // Otherwise start dragging (only if not drawing circle)
-    if (!drawingCircle) {
+    // Otherwise start dragging (only if not in drawing mode)
+    if (!drawingCircle && !drawingLine) {
         grid.startDrag();
     }
 }
@@ -137,6 +188,16 @@ function mouseReleased() {
 function mouseClicked(event) {
     // Ignore right clicks
     if (event.button === 2) {
+        return;
+    }
+
+    // Handle line drawing - finalize the line
+    if (drawingLine) {
+        const command = new AddLineCommand(geometryManager, linePoint.gridX, linePoint.gridY, lineAngle);
+        historyManager.executeCommand(command);
+        drawingLine = false;
+        linePoint = null;
+        lineAngle = 0;
         return;
     }
 
@@ -182,6 +243,14 @@ function handleMenuAction(result) {
         };
         drawingCircle = true;
         circleRadius = 1;
+    } else if (result.action === 'drawLine') {
+        // Start line drawing mode
+        linePoint = {
+            gridX: result.gridX,
+            gridY: result.gridY
+        };
+        drawingLine = true;
+        lineAngle = 0;
     }
 }
 

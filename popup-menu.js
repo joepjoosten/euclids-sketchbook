@@ -12,7 +12,8 @@ class PopupMenu {
         this.itemHeight = 30;
         this.mainItems = [
             { label: 'Add Point', action: 'addPoint' },
-            { label: 'Draw Circle', action: 'drawCircle' }
+            { label: 'Draw Circle', action: 'drawCircle' },
+            { label: 'Draw Line', action: 'drawLine' }
         ];
         this.letterItems = [];
         this.items = this.mainItems;

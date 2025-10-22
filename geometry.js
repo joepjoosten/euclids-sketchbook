@@ -2,6 +2,7 @@ class GeometryManager {
     constructor() {
         this.points = [];
         this.circles = [];
+        this.lines = [];
         this.intersectionPoints = []; // Computed intersection points
         this.nextId = 0;
     }
@@ -44,7 +45,27 @@ class GeometryManager {
         }
     }
 
-    // Calculate all circle-circle intersections
+    addLine(pointGridX, pointGridY, angleDegrees) {
+        const line = {
+            pointGridX: pointGridX,
+            pointGridY: pointGridY,
+            angleDegrees: angleDegrees,
+            id: this.nextId++
+        };
+        this.lines.push(line);
+        this.updateIntersections(); // Recalculate intersections when line is added
+        return line;
+    }
+
+    removeLine(line) {
+        const index = this.lines.indexOf(line);
+        if (index > -1) {
+            this.lines.splice(index, 1);
+            this.updateIntersections(); // Recalculate intersections when line is removed
+        }
+    }
+
+    // Calculate all intersections
     updateIntersections() {
         this.intersectionPoints = [];
 
@@ -52,6 +73,24 @@ class GeometryManager {
         for (let i = 0; i < this.circles.length; i++) {
             for (let j = i + 1; j < this.circles.length; j++) {
                 const intersections = this.findCircleCircleIntersections(this.circles[i], this.circles[j]);
+                this.intersectionPoints.push(...intersections);
+            }
+        }
+
+        // Check all pairs of lines
+        for (let i = 0; i < this.lines.length; i++) {
+            for (let j = i + 1; j < this.lines.length; j++) {
+                const intersection = this.findLineLineIntersection(this.lines[i], this.lines[j]);
+                if (intersection) {
+                    this.intersectionPoints.push(intersection);
+                }
+            }
+        }
+
+        // Check all line-circle intersections
+        for (let lineObj of this.lines) {
+            for (let circle of this.circles) {
+                const intersections = this.findLineCircleIntersections(lineObj, circle);
                 this.intersectionPoints.push(...intersections);
             }
         }
@@ -106,8 +145,104 @@ class GeometryManager {
         return intersections;
     }
 
+    // Find intersection point between two lines
+    findLineLineIntersection(line1, line2) {
+        // Convert to line equations: ax + by = c
+        const angle1Rad = (line1.angleDegrees * Math.PI) / 180;
+        const angle2Rad = (line2.angleDegrees * Math.PI) / 180;
+
+        // Direction vectors
+        const dx1 = Math.cos(angle1Rad);
+        const dy1 = Math.sin(angle1Rad);
+        const dx2 = Math.cos(angle2Rad);
+        const dy2 = Math.sin(angle2Rad);
+
+        // Check if lines are parallel
+        const det = dx1 * dy2 - dy1 * dx2;
+        if (Math.abs(det) < 0.0001) return null; // Parallel lines
+
+        // Calculate intersection point
+        const px1 = line1.pointGridX;
+        const py1 = line1.pointGridY;
+        const px2 = line2.pointGridX;
+        const py2 = line2.pointGridY;
+
+        const t = ((px2 - px1) * dy2 - (py2 - py1) * dx2) / det;
+
+        return {
+            gridX: px1 + t * dx1,
+            gridY: py1 + t * dy1
+        };
+    }
+
+    // Find intersection points between a line and a circle
+    findLineCircleIntersections(lineObj, circle) {
+        const cx = circle.centerGridX;
+        const cy = circle.centerGridY;
+        const r = circle.radiusCm;
+
+        const px = lineObj.pointGridX;
+        const py = lineObj.pointGridY;
+        const angleRad = (lineObj.angleDegrees * Math.PI) / 180;
+        const dx = Math.cos(angleRad);
+        const dy = Math.sin(angleRad);
+
+        // Translate to make circle centered at origin
+        const fx = px - cx;
+        const fy = py - cy;
+
+        // Quadratic equation coefficients for line-circle intersection
+        const a = dx * dx + dy * dy;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - r * r;
+
+        const discriminant = b * b - 4 * a * c;
+
+        if (discriminant < 0) return []; // No intersection
+
+        const intersections = [];
+        const sqrtDisc = Math.sqrt(discriminant);
+
+        // First intersection
+        const t1 = (-b - sqrtDisc) / (2 * a);
+        intersections.push({
+            gridX: px + t1 * dx,
+            gridY: py + t1 * dy
+        });
+
+        // Second intersection (if not tangent)
+        if (discriminant > 0.0001) {
+            const t2 = (-b + sqrtDisc) / (2 * a);
+            intersections.push({
+                gridX: px + t2 * dx,
+                gridY: py + t2 * dy
+            });
+        }
+
+        return intersections;
+    }
+
     draw(offsetX, offsetY) {
         push();
+
+        // Draw all lines
+        stroke(0, 150, 0);
+        strokeWeight(2);
+
+        for (let lineObj of this.lines) {
+            const pointPos = gridToScreen(lineObj.pointGridX, lineObj.pointGridY, offsetX, offsetY);
+            const angleRad = (lineObj.angleDegrees * Math.PI) / 180;
+
+            // Draw line extending far beyond canvas in both directions
+            // Note: screen y-axis is inverted, so we negate sin component
+            const extension = 10000; // Large number to extend line
+            const x1 = pointPos.x - extension * Math.cos(angleRad);
+            const y1 = pointPos.y + extension * Math.sin(angleRad); // + because screen y is inverted
+            const x2 = pointPos.x + extension * Math.cos(angleRad);
+            const y2 = pointPos.y - extension * Math.sin(angleRad); // - because screen y is inverted
+
+            line(x1, y1, x2, y2);
+        }
 
         // Draw all circles
         noFill();

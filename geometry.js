@@ -6,6 +6,7 @@ class GeometryManager {
         this.lineSegments = [];
         this.intersectionPoints = []; // Computed intersection points
         this.nextId = 0;
+        this.usedLetters = new Set(); // Track which letters are in use
     }
 
     addPoint(gridX, gridY, letter) {
@@ -16,6 +17,7 @@ class GeometryManager {
             letter: letter
         };
         this.points.push(point);
+        this.usedLetters.add(letter);
         return point;
     }
 
@@ -23,7 +25,19 @@ class GeometryManager {
         const index = this.points.indexOf(point);
         if (index > -1) {
             this.points.splice(index, 1);
+            this.usedLetters.delete(point.letter);
         }
+    }
+
+    getAvailableLetters() {
+        const allLetters = [];
+        for (let i = 0; i < 26; i++) {
+            const letter = String.fromCharCode(65 + i); // A-Z
+            if (!this.usedLetters.has(letter)) {
+                allLetters.push(letter);
+            }
+        }
+        return allLetters;
     }
 
     addCircle(centerGridX, centerGridY, radiusCm) {

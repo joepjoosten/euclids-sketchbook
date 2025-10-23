@@ -1,5 +1,6 @@
 class PopupMenu {
-    constructor() {
+    constructor(geometryManager) {
+        this.geometryManager = geometryManager;
         this.isVisible = false;
         this.mode = 'main'; // 'main' or 'selectLetter'
         this.x = 0;
@@ -16,14 +17,7 @@ class PopupMenu {
             { label: 'Draw Circle', action: 'drawCircle' },
             { label: 'Draw Line', action: 'drawLine' }
         ];
-        this.letterItems = [];
         this.items = this.mainItems;
-
-        // Generate letter selection items (A-Z)
-        for (let i = 0; i < 26; i++) {
-            const letter = String.fromCharCode(65 + i); // A-Z
-            this.letterItems.push({ label: letter, action: 'selectLetter', data: letter });
-        }
     }
 
     show(x, y, gridX, gridY, isIntersection = false, hasPoint = false, canDrawSegment = true) {
@@ -75,7 +69,17 @@ class PopupMenu {
     showLetterSelection(gridX, gridY) {
         this.isVisible = true;
         this.mode = 'selectLetter';
-        this.items = this.letterItems;
+
+        // Get available letters from geometry manager
+        const availableLetters = this.geometryManager.getAvailableLetters();
+
+        // Generate letter selection items for available letters only
+        this.items = availableLetters.map(letter => ({
+            label: letter,
+            action: 'selectLetter',
+            data: letter
+        }));
+
         // Keep same menu position, don't update x and y
         this.gridX = gridX;
         this.gridY = gridY;

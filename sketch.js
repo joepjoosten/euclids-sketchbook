@@ -6,8 +6,8 @@ function setup() {
     // Initialize application context
     appContext = new AppContext();
     appContext.grid = new Grid();
-    appContext.popupMenu = new PopupMenu();
     appContext.geometryManager = new GeometryManager();
+    appContext.popupMenu = new PopupMenu(appContext.geometryManager);
     appContext.historyManager = new HistoryManager();
     appContext.uiManager = new UIManager(appContext.historyManager);
 

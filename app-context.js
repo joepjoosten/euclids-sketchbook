@@ -70,6 +70,12 @@ class AppContext {
             this.historyManager.undo();
         } else if (action === 'redo') {
             this.historyManager.redo();
+        } else if (action && action.action === 'removeHistoryItem') {
+            if (action.isUndoStack) {
+                this.historyManager.removeFromUndoStack(action.index);
+            } else {
+                this.historyManager.removeFromRedoStack(action.index);
+            }
         }
     }
 

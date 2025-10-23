@@ -35,6 +35,50 @@ class HistoryManager {
     canRedo() {
         return this.redoStack.length > 0;
     }
+
+    // Remove a specific command from the undo stack by index (0 = most recent)
+    // Moves only the target item to redo stack, keeping other items in place
+    removeFromUndoStack(index) {
+        if (index < 0 || index >= this.undoStack.length) return false;
+
+        // Get the actual index in the array (reverse of display index)
+        const actualIndex = this.undoStack.length - 1 - index;
+
+        // Get all commands that need to be temporarily undone (from actualIndex to end)
+        const commandsToReapply = [];
+        for (let i = this.undoStack.length - 1; i > actualIndex; i--) {
+            commandsToReapply.push(this.undoStack[i]);
+        }
+
+        // Undo commands from most recent down to the target (including target)
+        for (let i = 0; i < commandsToReapply.length; i++) {
+            commandsToReapply[i].undo();
+        }
+
+        // Undo the target command
+        const targetCommand = this.undoStack[actualIndex];
+        targetCommand.undo();
+
+        // Remove target from undo stack and add to redo stack
+        this.undoStack.splice(actualIndex, 1);
+        this.redoStack.push(targetCommand);
+
+        // Re-execute the commands that were temporarily undone
+        for (let i = commandsToReapply.length - 1; i >= 0; i--) {
+            commandsToReapply[i].execute();
+        }
+
+        return true;
+    }
+
+    // Remove a specific command from the redo stack by index (0 = next to redo)
+    removeFromRedoStack(index) {
+        if (index < 0 || index >= this.redoStack.length) return false;
+
+        // Simply remove from redo stack - no execution needed
+        this.redoStack.splice(this.redoStack.length - 1 - index, 1);
+        return true;
+    }
 }
 
 // Command for adding a point
@@ -48,11 +92,21 @@ class AddPointCommand {
     }
 
     execute() {
+        // Add the point and mark the letter as used
         this.point = this.geometryManager.addPoint(this.gridX, this.gridY, this.letter);
     }
 
     undo() {
+        // Remove the point and free up the letter
         this.geometryManager.removePoint(this.point);
+    }
+
+    getDescription() {
+        return {
+            icon: '●',
+            text: `Add point ${this.letter || ''}`,
+            type: 'point'
+        };
     }
 }
 
@@ -73,6 +127,14 @@ class AddCircleCommand {
     undo() {
         this.geometryManager.removeCircle(this.circle);
     }
+
+    getDescription() {
+        return {
+            icon: '◯',
+            text: `Draw circle (r=${this.radiusCm.toFixed(1)}cm)`,
+            type: 'circle'
+        };
+    }
 }
 
 // Command for adding a line
@@ -91,6 +153,14 @@ class AddLineCommand {
 
     undo() {
         this.geometryManager.removeLine(this.line);
+    }
+
+    getDescription() {
+        return {
+            icon: '∞',
+            text: `Draw line (${this.angleDegrees.toFixed(0)}°)`,
+            type: 'line'
+        };
     }
 }
 
@@ -116,5 +186,13 @@ class AddLineSegmentCommand {
 
     undo() {
         this.geometryManager.removeLineSegment(this.segment);
+    }
+
+    getDescription() {
+        return {
+            icon: '─',
+            text: 'Draw line segment',
+            type: 'segment'
+        };
     }
 }

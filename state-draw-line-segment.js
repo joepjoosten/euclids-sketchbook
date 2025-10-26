@@ -7,6 +7,12 @@ class DrawLineSegmentState extends State {
         this.point2GridX = null;
         this.point2GridY = null;
         this.hoveringValidPoint = false;
+        // Define detection priorities for this state
+        // Only detect intersections and grid points (no line segments)
+        this.detectionPriorities = [
+            DETECTION_TYPES.INTERSECTION,
+            DETECTION_TYPES.GRID_POINT
+        ];
     }
 
     enter() {
@@ -15,61 +21,38 @@ class DrawLineSegmentState extends State {
     }
 
     update() {
-        // Check if mouse is near a valid end point (labeled point or intersection)
-
-        // First check for intersection points
-        const nearestIntersection = getNearestIntersectionPoint(
+        // Use priority-based detection
+        const cursorTarget = detectCursorTarget(
             mouseX,
             mouseY,
             this.context.grid.offsetX,
             this.context.grid.offsetY,
-            this.context.geometryManager.intersectionPoints
+            this.context.geometryManager,
+            this.detectionPriorities
         );
 
-        if (nearestIntersection) {
-            // Mouse is near an intersection point
-            const isDifferentPoint = !(nearestIntersection.gridX === this.point1GridX &&
-                                       nearestIntersection.gridY === this.point1GridY);
+        // Check if the detected point is valid (different from starting point)
+        if (cursorTarget) {
+            // For grid points, only accept if there's a labeled point there
+            const isValidTarget = cursorTarget.type === DETECTION_TYPES.INTERSECTION ||
+                                 (cursorTarget.type === DETECTION_TYPES.GRID_POINT && cursorTarget.data.hasPoint);
 
-            if (isDifferentPoint) {
+            const isDifferentPoint = !(
+                cursorTarget.data.gridX === this.point1GridX &&
+                cursorTarget.data.gridY === this.point1GridY
+            );
+
+            if (isValidTarget && isDifferentPoint) {
                 this.hoveringValidPoint = true;
-                this.point2GridX = nearestIntersection.gridX;
-                this.point2GridY = nearestIntersection.gridY;
-                return;
+                this.point2GridX = cursorTarget.data.gridX;
+                this.point2GridY = cursorTarget.data.gridY;
+            } else {
+                this.hoveringValidPoint = false;
+                this.point2GridX = null;
+                this.point2GridY = null;
             }
-        }
-
-        // Check for labeled points on grid
-        const nearestGrid = getNearestGridPoint(
-            mouseX,
-            mouseY,
-            this.context.grid.offsetX,
-            this.context.grid.offsetY
-        );
-        const gridCoords = screenToGrid(
-            nearestGrid.x,
-            nearestGrid.y,
-            this.context.grid.offsetX,
-            this.context.grid.offsetY
-        );
-
-        const isNearGrid = isNearGridPoint(
-            mouseX,
-            mouseY,
-            this.context.grid.offsetX,
-            this.context.grid.offsetY
-        );
-
-        const hasPoint = this.context.geometryManager.hasPointAt(gridCoords.x, gridCoords.y);
-
-        // Valid only if near grid AND has a labeled point, and not the same as starting point
-        this.hoveringValidPoint = isNearGrid && hasPoint &&
-            !(gridCoords.x === this.point1GridX && gridCoords.y === this.point1GridY);
-
-        if (this.hoveringValidPoint) {
-            this.point2GridX = gridCoords.x;
-            this.point2GridY = gridCoords.y;
         } else {
+            this.hoveringValidPoint = false;
             this.point2GridX = null;
             this.point2GridY = null;
         }

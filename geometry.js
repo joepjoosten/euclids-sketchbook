@@ -482,11 +482,13 @@ class GeometryManager {
         }
 
         // Draw all labeled points
-        fill(0, 100, 255);
         noStroke();
 
         for (let point of this.points) {
             const screenPos = gridToScreen(point.gridX, point.gridY, offsetX, offsetY);
+
+            // Draw point circle in dark gray/black
+            fill(100);
             circle(screenPos.x, screenPos.y, 8);
 
             // Draw label with letter

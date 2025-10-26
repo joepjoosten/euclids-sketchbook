@@ -2,54 +2,47 @@
 class IdleState extends State {
     constructor(context) {
         super(context);
+        // Define detection priorities for this state
+        // Order matters: first match wins
+        this.detectionPriorities = [
+            DETECTION_TYPES.INTERSECTION,
+            DETECTION_TYPES.GRID_POINT,
+            DETECTION_TYPES.LINE_SEGMENT
+        ];
     }
 
     update() {
-        // Check if mouse is near a grid point
-        this.context.isNearGrid = isNearGridPoint(
-            mouseX,
-            mouseY,
-            this.context.grid.offsetX,
-            this.context.grid.offsetY
-        );
-
-        // Check if mouse is near an intersection point
-        this.context.nearestIntersection = getNearestIntersectionPoint(
+        // Use priority-based detection
+        this.context.cursorTarget = detectCursorTarget(
             mouseX,
             mouseY,
             this.context.grid.offsetX,
             this.context.grid.offsetY,
-            this.context.geometryManager.intersectionPoints
+            this.context.geometryManager,
+            this.detectionPriorities
         );
+
+        // Keep legacy properties for backward compatibility (used by popup menu)
+        if (this.context.cursorTarget) {
+            if (this.context.cursorTarget.type === DETECTION_TYPES.INTERSECTION) {
+                this.context.nearestIntersection = this.context.cursorTarget.data;
+                this.context.isNearGrid = false;
+            } else if (this.context.cursorTarget.type === DETECTION_TYPES.GRID_POINT) {
+                this.context.nearestIntersection = null;
+                this.context.isNearGrid = true;
+            } else {
+                this.context.nearestIntersection = null;
+                this.context.isNearGrid = false;
+            }
+        } else {
+            this.context.nearestIntersection = null;
+            this.context.isNearGrid = false;
+        }
     }
 
     draw() {
-        // Draw hover indicator on intersection points
-        if (this.context.nearestIntersection && !this.context.popupMenu.isVisible && !this.context.grid.isDragging) {
-            push();
-            // Draw intersection point at full size like a labeled point
-            fill(100);
-            noStroke();
-            circle(this.context.nearestIntersection.screenX, this.context.nearestIntersection.screenY, 8);
-
-            // Draw orange highlight around it
-            fill(255, 150, 0, 100);
-            noStroke();
-            circle(this.context.nearestIntersection.screenX, this.context.nearestIntersection.screenY, 12);
-            pop();
-            cursor(HAND);
-        }
-        // Draw hover indicator on grid points
-        else if (this.context.isNearGrid && !this.context.popupMenu.isVisible && !this.context.grid.isDragging) {
-            const gridPoint = getNearestGridPoint(mouseX, mouseY, this.context.grid.offsetX, this.context.grid.offsetY);
-            push();
-            fill(0, 150, 255, 100);
-            noStroke();
-            circle(gridPoint.x, gridPoint.y, 12);
-            pop();
-
-            cursor(HAND);
-        } else if (this.context.popupMenu.isVisible) {
+        // Handle popup menu visibility
+        if (this.context.popupMenu.isVisible) {
             // Show hover indicator for the target point even when menu is visible
             const targetPos = this.context.popupMenu.getTargetPosition();
             push();
@@ -57,10 +50,79 @@ class IdleState extends State {
             noStroke();
             circle(targetPos.x, targetPos.y, 12);
             pop();
-
             cursor(ARROW);
-        } else {
-            cursor(this.context.grid.isDragging ? MOVE : ARROW);
+            return;
+        }
+
+        // Don't show hover effects while dragging
+        if (this.context.grid.isDragging) {
+            cursor(MOVE);
+            return;
+        }
+
+        // Draw hover effects based on priority (highest priority wins)
+        if (!this.context.cursorTarget) {
+            cursor(ARROW);
+            return;
+        }
+
+        switch (this.context.cursorTarget.type) {
+            case DETECTION_TYPES.INTERSECTION:
+                push();
+                // Draw intersection point at full size like a labeled point
+                fill(100);
+                noStroke();
+                circle(this.context.cursorTarget.data.screenX, this.context.cursorTarget.data.screenY, 8);
+
+                // Draw orange highlight around it
+                fill(255, 150, 0, 100);
+                noStroke();
+                circle(this.context.cursorTarget.data.screenX, this.context.cursorTarget.data.screenY, 12);
+                pop();
+                cursor(HAND);
+                break;
+
+            case DETECTION_TYPES.GRID_POINT:
+                // Show hover indicator for all grid points (empty or with labeled point)
+                push();
+                fill(0, 150, 255, 100);
+                noStroke();
+                circle(this.context.cursorTarget.data.screenX, this.context.cursorTarget.data.screenY, 12);
+                pop();
+                cursor(HAND);
+                break;
+
+            case DETECTION_TYPES.LINE_SEGMENT:
+                // Display line segment length
+                const lengthText = this.context.cursorTarget.data.lengthCm.toFixed(2) + " cm";
+
+                push();
+                // Position text bottom-right of cursor
+                const offsetX = 10;
+                const offsetY = 20;
+
+                // Measure text dimensions for background
+                textSize(14);
+                const textW = textWidth(lengthText);
+                const textHeight = 18;
+
+                // Draw background
+                fill(255, 255, 255, 230);
+                stroke(100, 50, 200);
+                strokeWeight(1);
+                rect(mouseX + offsetX, mouseY + offsetY, textW + 8, textHeight, 4);
+
+                // Draw text
+                fill(100, 50, 200);
+                noStroke();
+                textAlign(LEFT, TOP);
+                text(lengthText, mouseX + offsetX + 4, mouseY + offsetY + 2);
+                pop();
+                cursor(ARROW);
+                break;
+
+            default:
+                cursor(ARROW);
         }
     }
 
